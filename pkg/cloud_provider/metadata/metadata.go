@@ -18,10 +18,8 @@ limitations under the License.
 package metadata
 
 import (
-	"context"
-	"fmt"
+	"os"
 
-	"cloud.google.com/go/compute/metadata"
 	"k8s.io/klog/v2"
 )
 
@@ -40,14 +38,18 @@ type metadataServiceManager struct {
 var _ Service = &metadataServiceManager{}
 
 func NewMetadataService(identityPool, identityProvider string) (Service, error) {
-	projectID, err := metadata.ProjectIDWithContext(context.Background())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get project: %w", err)
+	// Determine project ID from env; default to "qa-wolf" if unset.
+	projectID := os.Getenv("GOOGLE_CLOUD_PROJECT")
+	if projectID == "" {
+		projectID = "qa-wolf"
 	}
 
 	if identityPool == "" {
-		klog.Infof("got empty identityPool, constructing the identityPool using projectID")
-		identityPool = projectID + ".svc.id.goog"
+		// Construct default identity pool only if we have a project ID.
+		if projectID != "" {
+			klog.Infof("got empty identityPool, constructing the identityPool using projectID")
+			identityPool = projectID + ".svc.id.goog"
+		}
 	}
 
 	return &metadataServiceManager{
